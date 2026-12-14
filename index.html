@@ -1,0 +1,52 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Search Game</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <h1>Word Search Game</h1>
+
+    <p>Find the hidden words!</p>
+
+    <!-- Game settings -->
+    <label for="category">Choose Category:</label>
+    <select id="category">
+        <option value="animals">Animals</option>
+        <option value="fruits">Fruits</option>
+        <option value="vegetables">Vegetables</option>
+        <option value="technology">Technology</option>
+        <option value="nature">Nature</option>
+        <option value="sports">Sports</option>
+        <option value="random">Random Mix</option>
+    </select>
+
+    <br><br>
+
+    <label for="wordCount">Number of Words:</label>
+    <select id="wordCount">
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5" selected>5</option>
+        <option value="6">6</option>
+    </select>
+
+    <br><br>
+
+    <button id="startGame">Start Game</button>
+
+    <p id="progressText">Words Found: 0 / 0</p>
+    
+    <h3 id="wordHeading">Find these words:</h3>
+    <ul id="wordList"></ul>
+
+    <div id="gameGrid"></div>
+
+    <script src="script.js"></script>
+
+</body>
+</html>

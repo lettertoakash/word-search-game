@@ -1,0 +1,293 @@
+
+/* ========================================
+   1. GLOBAL PAGE DESIGN
+======================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 35px 20px;
+    min-height: 100vh;
+    font-family: "Segoe UI", Arial, sans-serif;
+    text-align: center;
+    color: #1e293b;
+
+    background: linear-gradient(
+        135deg,
+        #e0e7ff,
+        #f5f3ff,
+        #dbeafe
+    );
+}
+
+/* ========================================
+   2. MAIN HEADING
+======================================== */
+
+h1 {
+    font-size: clamp(28px, 5vw, 42px);
+    font-weight: 800;
+    color: #4338ca;
+    margin-bottom: 8px;
+    letter-spacing: -1px;
+}
+
+body > p:first-of-type {
+    color: #64748b;
+    font-size: 17px;
+    margin-bottom: 30px;
+}
+
+/* ========================================
+   3. GAME SETTINGS
+======================================== */
+
+label {
+    display: inline-block;
+    margin: 10px 5px;
+    font-weight: 600;
+    color: #334155;
+}
+
+select {
+    padding: 10px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: white;
+    color: #334155;
+    font-size: 15px;
+    cursor: pointer;
+    outline: none;
+    margin: 5px;
+}
+
+select:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px #c7d2fe;
+}
+
+/* ========================================
+   4. START GAME BUTTON
+======================================== */
+
+button {
+    margin: 15px 0;
+    padding: 12px 30px;
+    border: none;
+    border-radius: 12px;
+
+    background: linear-gradient(
+        135deg,
+        #6366f1,
+        #4f46e5
+    );
+
+    color: white;
+    font-size: 16px;
+    font-weight: 700;
+
+    cursor: pointer;
+    box-shadow: 0 5px 12px rgba(79, 70, 229, 0.25);
+
+    transition: all 0.2s ease;
+}
+
+button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(79, 70, 229, 0.3);
+}
+
+button:active {
+    transform: scale(0.97);
+}
+
+/* ========================================
+   5. WORD PROGRESS
+======================================== */
+
+#progressText {
+    display: table;
+    margin: 18px auto;
+    padding: 10px 22px;
+
+    background: #eef2ff;
+    color: #4338ca;
+
+    border-radius: 30px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+/* ========================================
+   6. WORD LIST
+======================================== */
+
+#wordHeading {
+    margin-top: 25px;
+    color: #334155;
+    font-size: 21px;
+}
+
+#wordList {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+
+    padding: 0;
+    margin: 15px auto 25px;
+
+    list-style: none;
+    max-width: 700px;
+}
+
+#wordList li {
+    padding: 9px 16px;
+
+    background: white;
+    color: #475569;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+
+    font-size: 14px;
+    font-weight: 700;
+
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.05);
+}
+
+/* Completed words */
+
+.completed {
+    color: #15803d !important;
+    background: #dcfce7 !important;
+    border-color: #86efac !important;
+    text-decoration: line-through;
+}
+
+/* ========================================
+   7. WORD SEARCH GRID
+======================================== */
+
+#gameGrid {
+    display: grid;
+
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 6px;
+
+    width: min(100%, 480px);
+    margin: 25px auto;
+
+    padding: 16px;
+
+    background: white;
+    border-radius: 18px;
+
+    box-shadow:
+        0 10px 30px rgba(30, 41, 59, 0.10),
+        0 2px 6px rgba(30, 41, 59, 0.05);
+}
+
+/* ========================================
+   8. INDIVIDUAL GRID CELLS
+======================================== */
+
+.cell {
+    aspect-ratio: 1 / 1;
+
+    width: 100%;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    background: #f8fafc;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+
+    color: #334155;
+
+    font-size: clamp(13px, 3vw, 20px);
+    font-weight: 800;
+
+    cursor: pointer;
+
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        transform 0.15s ease;
+}
+
+/* Temporary selection */
+
+.cell.selected {
+    background: #60a5fa;
+    color: white;
+    border-color: #3b82f6;
+
+    transform: scale(1.04);
+}
+
+/* Permanently found words */
+
+.cell.found {
+    background: #22c55e;
+    color: white;
+    border-color: #16a34a;
+}
+
+/* ========================================
+   9. MOBILE RESPONSIVE DESIGN
+======================================== */
+
+@media (max-width: 600px) {
+
+    body {
+        padding: 22px 10px;
+    }
+
+    h1 {
+        font-size: 29px;
+    }
+
+    label {
+        display: block;
+        margin-top: 15px;
+    }
+
+    select {
+        min-width: 150px;
+    }
+
+    #gameGrid {
+        gap: 4px;
+        padding: 10px;
+        border-radius: 12px;
+    }
+
+    .cell {
+        border-radius: 5px;
+        font-size: clamp(12px, 3.5vw, 17px);
+    }
+
+    #wordList {
+        gap: 7px;
+    }
+
+    #wordList li {
+        padding: 8px 12px;
+        font-size: 13px;
+    }
+
+    #progressText {
+        font-size: 14px;
+    }
+}
