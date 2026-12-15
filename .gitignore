@@ -71,3 +71,8 @@ npm-debug.log*
 *.tmp
 *.bak
 *.swp
+
+# Terraform plan files
+*.tfplan
+*.plan
+
