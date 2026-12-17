@@ -1,0 +1,238 @@
+
+name: Deploy Word Search Game
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - 'script.js'
+      - 'audio/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: word-search-game-deployment
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+  EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+  DEPLOY_BUCKET: ${{ vars.DEPLOY_BUCKET }}
+
+jobs:
+  deploy:
+    name: Build and Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Validate configuration and application files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for name in AWS_REGION AWS_ROLE_ARN EC2_INSTANCE_ID DEPLOY_BUCKET; do
+            if [ -z "${!name}" ]; then
+              echo "Missing GitHub repository variable: $name"
+              exit 1
+            fi
+          done
+
+          test -f index.html
+          test -f style.css
+          test -f script.js
+          test -d audio
+
+          echo "Configuration and application files validated."
+
+      - name: Configure AWS credentials using GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Create application package
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip -qr site.zip index.html style.css script.js audio/
+          ls -lh site.zip
+
+      - name: Upload versioned release to S3
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          RELEASE_KEY="releases/${GITHUB_SHA}.zip"
+
+          aws s3 cp site.zip \
+            "s3://${DEPLOY_BUCKET}/${RELEASE_KEY}"
+
+          echo "RELEASE_KEY=${RELEASE_KEY}" >> "$GITHUB_ENV"
+
+      - name: Prepare deployment script
+        shell: bash
+        run: |
+          cat > deploy.sh <<'DEPLOY_SCRIPT'
+          #!/usr/bin/env bash
+          set -Eeuo pipefail
+
+          BUCKET="$1"
+          RELEASE_KEY="$2"
+          RELEASE_ID="$3"
+
+          RELEASE_ROOT="/var/www/releases"
+          RELEASE_DIR="${RELEASE_ROOT}/${RELEASE_ID}"
+          ZIP_FILE="/tmp/${RELEASE_ID}.zip"
+          STAGING_DIR="/tmp/${RELEASE_ID}-staging"
+          CURRENT_LINK="/var/www/html"
+          PREVIOUS_TARGET="$(readlink -f "$CURRENT_LINK" || true)"
+          SWITCHED=0
+
+          if ! [[ "$RELEASE_ID" =~ ^[a-f0-9-]+$ ]]; then
+            echo "Invalid release ID."
+            exit 1
+          fi
+
+          rollback() {
+            STATUS=$?
+            if [ "$STATUS" -ne 0 ] && [ "$SWITCHED" -eq 1 ]; then
+              echo "Deployment failed. Restoring previous release."
+
+              if [ -n "$PREVIOUS_TARGET" ] && [ -d "$PREVIOUS_TARGET" ]; then
+                ln -sfn "$PREVIOUS_TARGET" /var/www/html.rollback
+                mv -Tf /var/www/html.rollback "$CURRENT_LINK"
+                nginx -t
+                systemctl reload nginx
+                echo "Rollback completed."
+              else
+                echo "No previous release was available for rollback."
+              fi
+            fi
+            exit "$STATUS"
+          }
+
+          trap rollback EXIT
+
+          command -v aws >/dev/null
+          command -v unzip >/dev/null
+          command -v nginx >/dev/null
+          command -v curl >/dev/null
+
+          mkdir -p "$RELEASE_ROOT"
+
+          echo "Downloading release from S3..."
+          aws s3 cp "s3://${BUCKET}/${RELEASE_KEY}" "$ZIP_FILE"
+
+          rm -rf "$STAGING_DIR"
+          mkdir -p "$STAGING_DIR"
+
+          echo "Extracting application..."
+          unzip -q "$ZIP_FILE" -d "$STAGING_DIR"
+
+          test -s "$STAGING_DIR/index.html"
+          test -s "$STAGING_DIR/style.css"
+          test -s "$STAGING_DIR/script.js"
+          test -d "$STAGING_DIR/audio"
+
+          if [ -e "$RELEASE_DIR" ]; then
+            echo "Release directory already exists: $RELEASE_DIR"
+            exit 1
+          fi
+
+          mv "$STAGING_DIR" "$RELEASE_DIR"
+          chown -R www-data:www-data "$RELEASE_DIR"
+
+          echo "Checking NGINX configuration..."
+          nginx -t
+
+          echo "Switching to new release..."
+          ln -s "$RELEASE_DIR" /var/www/html.new
+          mv -Tf /var/www/html.new "$CURRENT_LINK"
+          SWITCHED=1
+
+          systemctl reload nginx
+
+          echo "Checking website health..."
+          for attempt in $(seq 1 10); do
+            if curl -fsS http://127.0.0.1/ -o /dev/null; then
+              echo "Website health check passed."
+              rm -f "$ZIP_FILE"
+              exit 0
+            fi
+            echo "Health check attempt ${attempt} failed. Retrying..."
+            sleep 3
+          done
+
+          echo "Website health check failed."
+          exit 1
+          DEPLOY_SCRIPT
+
+          chmod +x deploy.sh
+
+      - name: Send deployment command to EC2 through SSM
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          RELEASE_ID="${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          SCRIPT_B64="$(base64 -w 0 deploy.sh)"
+
+          printf -v COMMAND \
+            'printf "%%s" %q | base64 -d > /tmp/deploy-word-search.sh && bash /tmp/deploy-word-search.sh %q %q %q' \
+            "$SCRIPT_B64" \
+            "$DEPLOY_BUCKET" \
+            "$RELEASE_KEY" \
+            "$RELEASE_ID"
+
+          PARAMETERS="$(jq -n --arg command "$COMMAND" \
+            '{commands: [$command]}')"
+
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "$EC2_INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --comment "Deploy Word Search Game ${RELEASE_ID}" \
+            --parameters "$PARAMETERS" \
+            --query "Command.CommandId" \
+            --output text)
+
+          echo "SSM Command ID: $COMMAND_ID"
+
+          echo "Waiting for EC2 deployment..."
+          set +e
+          aws ssm wait command-executed \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$EC2_INSTANCE_ID"
+          WAITER_STATUS=$?
+          set -e
+
+          RESULT="$(aws ssm get-command-invocation \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$EC2_INSTANCE_ID" \
+            --output json)"
+
+          echo "$RESULT" | jq -r '"Status: \(.Status)\n\nOutput:\n\(.StandardOutputContent)\n\nErrors:\n\(.StandardErrorContent)"'
+
+          STATUS="$(echo "$RESULT" | jq -r '.Status')"
+
+          if [ "$STATUS" != "Success" ]; then
+            echo "Deployment failed. SSM status: $STATUS"
+            exit 1
+          fi
+
+          if [ "$WAITER_STATUS" -ne 0 ]; then
+            echo "SSM waiter did not complete normally."
+          fi
+
+          echo "Deployment completed successfully."
