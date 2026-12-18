@@ -244,19 +244,33 @@ jobs:
 
           echo "SSM Command ID: $COMMAND_ID"
 
+          
           echo "Waiting for EC2 deployment..."
 
-          set +e
+          STATUS="Pending"
+          COMPLETED=0
 
-          aws ssm wait command-executed \
-            --command-id "$COMMAND_ID" \
-            --instance-id "$EC2_INSTANCE_ID" \
-            --delay 5 \
-            --max-attempts 120
+          for attempt in $(seq 1 120); do
 
-          WAITER_STATUS=$?
+            if STATUS=$(aws ssm get-command-invocation \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$EC2_INSTANCE_ID" \
+              --query "Status" \
+              --output text 2>/dev/null); then
+              echo "Attempt ${attempt}: ${STATUS}"
+            else
+              STATUS="Pending"
+            fi
 
-          set -e
+            case "$STATUS" in
+              Success|Failed|Cancelled|TimedOut|DeliveryTimedOut|ExecutionTimedOut|Undeliverable|Terminated)
+                COMPLETED=1
+                break
+                ;;
+            esac
+
+            sleep 5
+          done
 
           RESULT="$(aws ssm get-command-invocation \
             --command-id "$COMMAND_ID" \
@@ -273,8 +287,10 @@ jobs:
             exit 1
           fi
 
-          if [ "$WAITER_STATUS" -ne 0 ]; then
-            echo "Warning: SSM waiter exited abnormally."
+          if [ "$COMPLETED" -ne 1 ]; then
+            echo "Deployment timed out while waiting for EC2."
+            exit 1
           fi
 
           echo "Deployment completed successfully."
+
