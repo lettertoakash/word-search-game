@@ -1,5 +1,7 @@
 # 🚀 AWS Word Search Game – DevOps Project
 
+![GitHub Actions Status](![Deploy Word Search Game](https://github.com/lettertoakash/word-search-game/actions/workflows/deploy.yml/badge.svg?branch=main))
+
 ## 📌 Project Overview
 
 This project demonstrates the deployment of a family-friendly Word Search Game on AWS EC2 using Infrastructure as Code (Terraform) and an automated CI/CD pipeline with GitHub Actions.
