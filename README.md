@@ -7,6 +7,11 @@ This project demonstrates the deployment of a family-friendly Word Search Game o
 The objective is to implement practical DevOps practices, including cloud infrastructure provisioning, automated application deployment, release management, and infrastructure monitoring.
 
 ## 🏗️ Architecture
+### Architecture Diagrams
+
+1. [View Application Deployment Architecture](architecture/deployment-architecture.md)
+
+2. [View Infrastructure Monitoring Architecture](architecture/monitoring-architecture.md)
 
 ### Application and Deployment Architecture
 
