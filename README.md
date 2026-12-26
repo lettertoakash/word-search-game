@@ -1,6 +1,6 @@
 # 🚀 AWS Word Search Game – DevOps Project
 
-![GitHub Actions Status](![Deploy Word Search Game](https://github.com/lettertoakash/word-search-game/actions/workflows/deploy.yml/badge.svg?branch=main))
+[![Deploy Word Search Game](https://github.com/lettertoakash/word-search-game/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/lettertoakash/word-search-game/actions/workflows/deploy.yml)
 
 ## 📌 Project Overview
 
